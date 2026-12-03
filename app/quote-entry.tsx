@@ -1,8 +1,14 @@
 "use client";
 
 import Image from "next/image";
-import { useRouter } from "next/navigation";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
+import {
+  type CompanySuggestion,
+  getCompanyIdentifier,
+  getCompanySearchTerm,
+  quoteCompanyKey,
+} from "./quote-company";
+import { QuoteWizard } from "./richiesta/wizard";
 
 // Confirm the comparison panel before publishing this preview roster.
 const insurers = [
@@ -18,103 +24,231 @@ const insurers = [
   { id: "sara", name: "Sara Assicurazioni" },
 ];
 
-function getCompanyIdentifier(input: string) {
-  const value = input.trim();
-  const vat = value.replace(/\s/g, "").replace(/^IT/i, "");
+type Lookup = {
+  term: string;
+  status: "loading" | "ready" | "unavailable";
+  companies: CompanySuggestion[];
+};
 
-  if (/^\d{11}$/.test(vat)) return vat;
-  if (/\s/.test(value)) return null;
+const optionsId = "aziende-trovate";
 
-  try {
-    const website = new URL(value.includes("://") ? value : `https://${value}`);
-    const domain = /^(?:[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?\.)+(?:[a-z]{2,63}|xn--[a-z\d-]+)\.?$/i;
-    if (
-      !["https:", "http:"].includes(website.protocol) ||
-      website.username ||
-      website.password ||
-      !domain.test(website.hostname)
-    ) {
-      return null;
-    }
-    return website.origin;
-  } catch {
-    return null;
-  }
-}
-
-export function QuoteEntry() {
+export function QuoteEntry({ companySearchEnabled }: { companySearchEnabled: boolean }) {
   const [quoteError, setQuoteError] = useState("");
+  const [query, setQuery] = useState("");
+  const [showLookup, setShowLookup] = useState(false);
+  const [lookup, setLookup] = useState<Lookup | null>(null);
+  const [highlighted, setHighlighted] = useState(-1);
+  const [selected, setSelected] = useState<CompanySuggestion | null>(null);
+  const [wizardOpen, setWizardOpen] = useState(false);
   const companyInput = useRef<HTMLInputElement>(null);
-  const router = useRouter();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const fieldLabel = companySearchEnabled
+    ? "Ragione sociale, partita IVA o sito web"
+    : "Partita IVA o sito web";
+  const term = companySearchEnabled && showLookup && !selected ? getCompanySearchTerm(query) : null;
+  const visibleLookup = lookup?.term === term ? lookup : null;
+  const companies = visibleLookup?.companies ?? [];
+  const activeOption = companies[highlighted] ? `${optionsId}-${highlighted}` : undefined;
 
-  function startQuote(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const input = companyInput.current;
-    if (!input) return;
+  useEffect(() => {
+    if (!term) return;
 
-    const identifier = getCompanyIdentifier(input.value);
-    if (!identifier) {
-      setQuoteError("Inserisci una partita IVA di 11 cifre o il sito della tua azienda.");
-      input.focus();
-      return;
-    }
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setLookup({ term, status: "loading", companies: [] });
+      try {
+        const response = await fetch("/api/aziende", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query: term }),
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error("Company search unavailable");
+        const { companies }: { companies: CompanySuggestion[] } = await response.json();
+        if (!controller.signal.aborted) setLookup({ term, status: "ready", companies });
+      } catch {
+        if (!controller.signal.aborted) setLookup({ term, status: "unavailable", companies: [] });
+      }
+    }, 300);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [term]);
 
+  useEffect(() => {
+    if (activeOption) document.getElementById(activeOption)?.scrollIntoView({ block: "nearest" });
+  }, [activeOption]);
+
+  function openQuote(value: string | CompanySuggestion) {
     try {
-      sessionStorage.setItem("insurtech-quote-company", identifier);
-      router.push("/richiesta");
+      sessionStorage.setItem(quoteCompanyKey, typeof value === "string" ? value : JSON.stringify(value));
+      setShowLookup(false);
+      dialog.current?.showModal();
+      setWizardOpen(true);
     } catch {
       setQuoteError("Il browser non permette di avviare la richiesta in questa scheda.");
       companyInput.current?.focus();
     }
   }
 
+  function selectCompany(company: CompanySuggestion) {
+    setSelected(company);
+    setQuery(company.name);
+    setHighlighted(-1);
+    setShowLookup(false);
+    setQuoteError("");
+  }
+
+  function startQuote(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (selected) {
+      openQuote(selected);
+      return;
+    }
+    const input = companyInput.current;
+    if (!input) return;
+
+    const identifier = getCompanyIdentifier(input.value);
+    if (!identifier) {
+      if (companySearchEnabled) setShowLookup(true);
+      setQuoteError(companySearchEnabled && getCompanySearchTerm(input.value)
+        ? "Scegli l’azienda dai risultati oppure inserisci la partita IVA o il sito web."
+        : "Inserisci una partita IVA di 11 cifre o il sito della tua azienda.");
+      input.focus();
+      return;
+    }
+    openQuote(identifier);
+  }
+
+  function handleLookupKey(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.nativeEvent.isComposing || selected) return;
+    if (event.key === "Escape" && term) {
+      event.preventDefault();
+      setShowLookup(false);
+      setHighlighted(-1);
+    }
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      if (!getCompanySearchTerm(query)) return;
+      event.preventDefault();
+      setShowLookup(true);
+      if (companies.length) {
+        setHighlighted((index) => event.key === "ArrowDown"
+          ? Math.min(index + 1, companies.length - 1)
+          : index <= 0 ? companies.length - 1 : index - 1);
+      }
+    }
+    if (event.key === "Enter" && companies[highlighted]) {
+      event.preventDefault();
+      selectCompany(companies[highlighted]);
+    }
+  }
+
   return (
-    <section className="hero shell" aria-labelledby="titolo">
-      <div className="hero-copy">
-        <h1 id="titolo" className="hero-title" aria-label="Assicura la tua azienda in 48 ore">
-          Assicura la tua azienda <br />
-          in <del className="hero-old-time" aria-hidden="true">14 giorni</del> 48h
-        </h1>
+    <>
+      <section className="hero shell" aria-labelledby="titolo">
+        <div className="hero-copy">
+          <h1 id="titolo" className="hero-title" aria-label="Assicura la tua azienda in 48 ore">
+            Assicura la tua azienda <br />
+            in <del className="hero-old-time" aria-hidden="true">14 giorni</del> 48h
+          </h1>
 
-        <form className="quote-composer" onSubmit={startQuote} noValidate>
-          <input
-            ref={companyInput}
-            id="identificativo-azienda"
-            type="text"
-            placeholder="Partita IVA o sito web"
-            aria-label="Partita IVA o sito web"
-            autoComplete="off"
-            autoCapitalize="none"
-            enterKeyHint="go"
-            spellCheck={false}
-            required
-            aria-invalid={quoteError ? true : undefined}
-            aria-describedby={quoteError ? "errore-azienda" : undefined}
-            onChange={() => setQuoteError("")}
-          />
-          {quoteError && <p className="quote-error" id="errore-azienda" role="alert">{quoteError}</p>}
-          <button className="hero-action" type="submit">
-            Richiedi una quotazione <span aria-hidden="true">→</span>
-          </button>
-        </form>
-      </div>
-
-      <section className="insurer-bar" aria-labelledby="compagnie">
-        <h2 id="compagnie">Le compagnie che confrontiamo per te</h2>
-        <ul role="list">
-          {insurers.map(({ id, name }) => (
-            <li key={id}>
-              <Image
-                src={`/compagnie/${id}.webp`}
-                alt={name}
-                width={240}
-                height={96}
-                unoptimized
+          <form className="quote-composer" onSubmit={startQuote} noValidate>
+            <div className="company-lookup">
+              <input
+                ref={companyInput}
+                id="identificativo-azienda"
+                type="text"
+                value={query}
+                placeholder={fieldLabel}
+                aria-label={fieldLabel}
+                role={companySearchEnabled ? "combobox" : undefined}
+                aria-autocomplete={companySearchEnabled ? "list" : undefined}
+                aria-expanded={companySearchEnabled ? companies.length > 0 : undefined}
+                aria-controls={companies.length ? optionsId : undefined}
+                aria-activedescendant={activeOption}
+                autoComplete="off"
+                autoCapitalize="none"
+                enterKeyHint="go"
+                spellCheck={false}
+                required
+                aria-invalid={quoteError ? true : undefined}
+                aria-describedby={quoteError ? "errore-azienda" : undefined}
+                onFocus={() => {
+                  setShowLookup(true);
+                  setHighlighted(-1);
+                }}
+                onBlur={() => setShowLookup(false)}
+                onChange={(event) => {
+                  setQuoteError("");
+                  setSelected(null);
+                  setQuery(event.target.value);
+                  setShowLookup(true);
+                  setHighlighted(-1);
+                }}
+                onKeyDown={companySearchEnabled ? handleLookupKey : undefined}
               />
-            </li>
-          ))}
-        </ul>
+              {visibleLookup && (
+                <div className="company-suggestions">
+                  {companies.length > 0 ? (
+                    <ul id={optionsId} role="listbox" aria-label="Aziende trovate">
+                      {companies.map((company, index) => (
+                        <li
+                          key={company.id}
+                          id={`${optionsId}-${index}`}
+                          role="option"
+                          aria-selected={highlighted === index}
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={() => selectCompany(company)}
+                        >
+                          <strong>{company.name}</strong>
+                          {company.registeredOffice && <span>{company.registeredOffice}</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p role="status">
+                      {visibleLookup.status === "loading" ? "Cerco l’azienda…" :
+                        visibleLookup.status === "unavailable"
+                          ? "Ricerca non disponibile. Puoi continuare con partita IVA o sito web."
+                          : "Nessuna azienda trovata. Prova un altro nome, la partita IVA o il sito web."}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+            {quoteError && <p className="quote-error" id="errore-azienda" role="alert">{quoteError}</p>}
+            <button className="hero-action" type="submit">
+              Richiedi una quotazione <span aria-hidden="true">→</span>
+            </button>
+          </form>
+        </div>
+
+        <section className="insurer-bar" aria-labelledby="compagnie">
+          <h2 id="compagnie">Le compagnie che confrontiamo per te</h2>
+          <ul role="list">
+            {insurers.map(({ id, name }) => (
+              <li key={id}>
+                <Image
+                  src={`/compagnie/${id}.webp`}
+                  alt={name}
+                  width={240}
+                  height={96}
+                  unoptimized
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
       </section>
-    </section>
+      <dialog ref={dialog} className="quote-dialog" aria-label="Richiesta di quotazione"
+        onClose={() => setWizardOpen(false)}>
+        <button className="quote-dialog-close" type="button" aria-label="Chiudi la richiesta"
+          onClick={() => dialog.current?.close()}>
+          <span aria-hidden="true">×</span>
+        </button>
+        {wizardOpen && <QuoteWizard lookupEnabled={companySearchEnabled} inDialog />}
+      </dialog>
+    </>
   );
 }

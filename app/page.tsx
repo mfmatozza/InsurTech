@@ -17,7 +17,7 @@ export default function HomePage() {
         <LandingHeader />
 
         <main id="contenuto" tabIndex={-1}>
-          <QuoteEntry />
+          <QuoteEntry companySearchEnabled={Boolean(process.env.OPENAPI_COMPANY_TOKEN?.trim())} />
 
           <section className="coverage-section" aria-labelledby="coperture">
             <div className="shell coverage-inner">
