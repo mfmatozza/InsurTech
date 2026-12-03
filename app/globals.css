@@ -244,6 +244,46 @@ h3[id] {
   text-align: left;
 }
 
+/* Hand-drawn arrows pointing at the hero field, same marker green as the crossed-out "14 giorni". */
+.quote-composer {
+  position: relative;
+}
+
+.hero-arrow {
+  display: none;
+  position: absolute;
+  inset-block-start: 50%;
+  inline-size: clamp(6rem, 9vw, 9rem);
+  fill: none;
+  stroke: #75c97c;
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.hero-arrow-left {
+  inset-inline-end: calc(100% + 1rem);
+  transform: translateY(-70%) rotate(-4deg);
+}
+
+.hero-arrow-right {
+  inset-inline-start: calc(100% + 1rem);
+  transform: translateY(-70%) scaleX(-1) rotate(-4deg);
+}
+
+@media (min-width: 60rem) {
+  .hero-arrow {
+    display: block;
+  }
+}
+
+@media (forced-colors: active) {
+  .hero-arrow {
+    stroke: CanvasText;
+  }
+}
+
 .quote-composer:has(input:focus-visible) {
   border-color: #738279;
 }

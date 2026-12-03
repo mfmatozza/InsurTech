@@ -154,6 +154,14 @@ export function QuoteEntry({ companySearchEnabled }: { companySearchEnabled: boo
           </h1>
 
           <form className="quote-composer" onSubmit={startQuote} noValidate>
+            <svg className="hero-arrow hero-arrow-left" viewBox="0 0 140 90" aria-hidden="true" focusable="false">
+              <path d="M6 8c6 22 20 44 46 55 24 10 52 8 78-3" />
+              <path d="M112 47c7 4 13 8 19 13-8 3-15 8-21 14" />
+            </svg>
+            <svg className="hero-arrow hero-arrow-right" viewBox="0 0 140 90" aria-hidden="true" focusable="false">
+              <path d="M6 8c6 22 20 44 46 55 24 10 52 8 78-3" />
+              <path d="M112 47c7 4 13 8 19 13-8 3-15 8-21 14" />
+            </svg>
             <div className="company-lookup">
               <input
                 ref={companyInput}
