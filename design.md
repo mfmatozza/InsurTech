@@ -38,7 +38,7 @@ Usa il verde come unico accento di marca. Per gli stati, abbina sempre un’etic
 
 ## Forme
 
-- **Squircle per tutti i componenti con uno sfondo o un bordo proprio.** Usa angoli a curvatura continua, ispirati alle icone Apple. Mantieni lo stesso profilo su pulsanti, input, etichette, contenitori e dialoghi. Usa raggi di 4 px per etichette, 8 px per controlli, 12 px per contenitori e dialoghi.
+- **Squircle per tutti i componenti con uno sfondo o un bordo proprio.** Usa angoli a curvatura continua, ispirati alle icone Apple. Mantieni lo stesso profilo su pulsanti, input, etichette, contenitori e dialoghi. Usa raggi di 4 px per etichette, 8 px per controlli (10 px per gli input del wizard), 12 px per contenitori, 16 px per il campo della hero e i dialoghi.
 
 ## Da evitare
 
