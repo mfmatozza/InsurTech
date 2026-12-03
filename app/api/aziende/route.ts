@@ -3,10 +3,12 @@ import {
   getCompanySearchTerm,
   getRegistryIdentifier,
   normalizeVatNumber,
+  normalizeWebsite,
   type CompanyProfile,
   type CompanySuggestion,
 } from "../../quote-company";
 import { lookupAdvancedProfile } from "./advanced-cache";
+import { findWebsiteVat } from "./website-vat";
 
 type RegistryCompany = {
   id?: unknown;
@@ -113,9 +115,18 @@ export async function POST(request: Request) {
     return reply({ error: "invalid_query" }, 400);
   }
   const body = await request.json().catch(() => null);
+  if (typeof body?.website === "string" && body.website.length <= 2048 &&
+      body.query === undefined && body.identifier === undefined) {
+    const website = normalizeWebsite(body.website);
+    if (!website) return reply({ error: "invalid_query" }, 400);
+    const vat = await findWebsiteVat(website, request.signal);
+    return reply({ websiteVat: vat });
+  }
   const term = typeof body?.query === "string" ? getCompanySearchTerm(body.query) : null;
   const identifier = typeof body?.identifier === "string" ? getRegistryIdentifier(body.identifier) : null;
-  if (Boolean(term) === Boolean(identifier)) return reply({ error: "invalid_query" }, 400);
+  if (body?.website !== undefined || Boolean(term) === Boolean(identifier)) {
+    return reply({ error: "invalid_query" }, 400);
+  }
 
   const token = process.env.OPENAPI_COMPANY_TOKEN?.trim();
   if (!token) return reply({ error: "unavailable" }, 503);

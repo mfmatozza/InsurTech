@@ -1,25 +1,18 @@
-import postgres from "postgres";
+import { getDatabase } from "../../../db/client";
 import type { CompanyProfile } from "../../quote-company";
 
 type Snapshot = { profile: CompanyProfile; retrievedAt: string };
-let database: ReturnType<typeof postgres> | undefined;
 
 export async function lookupAdvancedProfile(
   environment: "production" | "sandbox",
   identifier: string,
   load: () => Promise<Snapshot | null>,
 ): Promise<Snapshot | null> {
-  const connectionString = process.env.DATABASE_URL?.trim();
-  if (!connectionString) return load();
-
   let liveRequest: Promise<Snapshot | null> | undefined;
   try {
-    const sql = database ??= postgres(connectionString, {
-      connect_timeout: 2,
-      idle_timeout: 20,
-      max: 5,
-      prepare: false,
-    });
+    const sql = getDatabase();
+    if (!sql) return load();
+
     return await sql.begin(async (transaction) => {
       await transaction`set local statement_timeout = '6s'`;
       await transaction`

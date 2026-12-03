@@ -42,16 +42,15 @@ export function QuoteEntry({ companySearchEnabled }: { companySearchEnabled: boo
   const [wizardOpen, setWizardOpen] = useState(false);
   const companyInput = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
-  const fieldLabel = companySearchEnabled
-    ? "Ragione sociale, partita IVA o sito web"
-    : "Partita IVA o sito web";
+  const completedTerm = useRef<string | null>(null);
+  const fieldLabel = "Ragione sociale, partita IVA o sito web";
   const term = companySearchEnabled && showLookup && !selected ? getCompanySearchTerm(query) : null;
   const visibleLookup = lookup?.term === term ? lookup : null;
   const companies = visibleLookup?.companies ?? [];
   const activeOption = companies[highlighted] ? `${optionsId}-${highlighted}` : undefined;
 
   useEffect(() => {
-    if (!term) return;
+    if (!term || completedTerm.current === term) return;
 
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
@@ -65,16 +64,19 @@ export function QuoteEntry({ companySearchEnabled }: { companySearchEnabled: boo
         });
         if (!response.ok) throw new Error("Company search unavailable");
         const { companies }: { companies: CompanySuggestion[] } = await response.json();
-        if (!controller.signal.aborted) setLookup({ term, status: "ready", companies });
+        if (!controller.signal.aborted) {
+          completedTerm.current = term;
+          setLookup({ term, status: "ready", companies });
+        }
       } catch {
         if (!controller.signal.aborted) setLookup({ term, status: "unavailable", companies: [] });
       }
-    }, 300);
+    }, 1000);
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [term]);
+  }, [query, term]);
 
   useEffect(() => {
     if (activeOption) document.getElementById(activeOption)?.scrollIntoView({ block: "nearest" });
@@ -103,22 +105,20 @@ export function QuoteEntry({ companySearchEnabled }: { companySearchEnabled: boo
   function startQuote(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (selected) {
-      openQuote(selected);
+      openQuote(selected.vatNumber ? selected : `manual:${selected.id}`);
       return;
     }
     const input = companyInput.current;
     if (!input) return;
 
     const identifier = getCompanyIdentifier(input.value);
-    if (!identifier) {
-      if (companySearchEnabled) setShowLookup(true);
-      setQuoteError(companySearchEnabled && getCompanySearchTerm(input.value)
-        ? "Scegli l’azienda dai risultati oppure inserisci la partita IVA o il sito web."
-        : "Inserisci una partita IVA di 11 cifre o il sito della tua azienda.");
+    const companyName = getCompanySearchTerm(input.value);
+    if (!identifier && !companyName) {
+      setQuoteError("Inserisci la ragione sociale, una partita IVA di 11 cifre o il sito della tua azienda.");
       input.focus();
       return;
     }
-    openQuote(identifier);
+    openQuote(identifier ?? `manual:${companyName}`);
   }
 
   function handleLookupKey(event: KeyboardEvent<HTMLInputElement>) {
@@ -188,9 +188,11 @@ export function QuoteEntry({ companySearchEnabled }: { companySearchEnabled: boo
                 }}
                 onBlur={() => setShowLookup(false)}
                 onChange={(event) => {
+                  const value = event.target.value;
+                  if (getCompanySearchTerm(value) !== completedTerm.current) completedTerm.current = null;
                   setQuoteError("");
                   setSelected(null);
-                  setQuery(event.target.value);
+                  setQuery(value);
                   setShowLookup(true);
                   setHighlighted(-1);
                 }}
@@ -218,8 +220,8 @@ export function QuoteEntry({ companySearchEnabled }: { companySearchEnabled: boo
                     <p role="status">
                       {visibleLookup.status === "loading" ? "Cerco l’azienda…" :
                         visibleLookup.status === "unavailable"
-                          ? "Ricerca non disponibile. Puoi continuare con partita IVA o sito web."
-                          : "Nessuna azienda trovata. Prova un altro nome, la partita IVA o il sito web."}
+                          ? "Ricerca non disponibile. Puoi continuare e inserire i dati a mano."
+                          : "Nessuna azienda trovata. Puoi continuare e inserire i dati a mano."}
                     </p>
                   )}
                 </div>

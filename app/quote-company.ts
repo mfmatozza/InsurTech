@@ -13,6 +13,26 @@ export type CompanyProfile = CompanySuggestion & {
 export const quoteCompanyKey = "insurtech-quote-company";
 export const companySearchLimit = 6;
 
+export type WebsiteVat = { vatNumber: string; sourceUrl: string };
+
+export function normalizeEmail(text: string) {
+  const email = text.trim().toLowerCase();
+  return /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[a-z]{2,}$/.test(email) ? email : null;
+}
+
+// Normalize Italian numbers and international numbers with a country prefix to E.164.
+export function normalizePhone(text: string) {
+  if (!/^[\d\s+().\/-]+$/.test(text.trim())) return null;
+  const compact = text.replace(/[\s().\/-]/g, "");
+  const italian = /^3\d{8,9}$|^0\d{5,10}$/;
+  const national = compact.replace(/^(\+39|0039)/, "");
+  if (national !== compact) return italian.test(national) ? "+39" + national : null;
+  if (italian.test(compact)) return "+39" + compact;
+  if (/^39(3\d{8,9})$/.test(compact)) return "+" + compact;
+  if (/^\+[1-9]\d{7,14}$/.test(compact)) return compact;
+  return null;
+}
+
 export function normalizeVatNumber(input: string) {
   const vat = input.replace(/\s/g, "").replace(/^IT/i, "");
   return /^\d{11}$/.test(vat) ? vat : null;
@@ -25,7 +45,7 @@ export function normalizeWebsite(input: string) {
   try {
     const website = new URL(value.includes("://") ? value : `https://${value}`);
     const domain = /^(?:[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?\.)+(?:[a-z]{2,63}|xn--[a-z\d-]+)\.?$/i;
-    if (!["https:", "http:"].includes(website.protocol) || website.username ||
+    if (!["https:", "http:"].includes(website.protocol) || website.port || website.username ||
         website.password || !domain.test(website.hostname)) {
       return null;
     }
@@ -42,22 +62,11 @@ export function getCompanyIdentifier(input: string) {
 export function getCompanySearchTerm(input: string) {
   const term = input.trim().replace(/\s+/g, " ");
   if (term.length < 3 || term.length > 100 || !/\p{L}/u.test(term) ||
-      term.includes("*") || getCompanyIdentifier(term)) {
+      /[@*]/.test(term) || /^(?:https?|www)(?:[.:]|$)/i.test(term) ||
+      /^IT\s*\d+$/i.test(term) || getCompanyIdentifier(term)) {
     return null;
   }
   return term;
-}
-
-export function getWebsiteSearchTerm(website: string) {
-  const normalized = normalizeWebsite(website);
-  if (!normalized) return null;
-
-  const labels = new URL(normalized).hostname.split(".").filter(Boolean);
-  labels.pop();
-  if (labels.length > 1 && ["co", "com", "net", "org"].includes(labels[labels.length - 1])) {
-    labels.pop();
-  }
-  return getCompanySearchTerm((labels.at(-1) ?? "").replace(/-/g, " "));
 }
 
 export function getRegistryIdentifier(value: string) {
