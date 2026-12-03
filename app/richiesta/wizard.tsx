@@ -37,6 +37,22 @@ type SavedDraft = {
   source?: Source | null;
 };
 
+const thousands = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 0, useGrouping: "always" });
+
+// Stored as "1234567.5"; shown as "1.234.567,5". A trailing comma survives while typing.
+function formatAmount(raw: string) {
+  if (!raw) return "";
+  const [whole, decimals] = raw.split(".");
+  const grouped = thousands.format(Number(whole || "0"));
+  return decimals === undefined ? grouped : grouped + "," + decimals;
+}
+
+function parseAmount(text: string) {
+  const [whole, ...rest] = text.replace(/[^\d,]/g, "").split(",");
+  const cleanWhole = whole.replace(/^0+(?=\d)/, "");
+  return rest.length ? (cleanWhole || "0") + "." + rest.join("").slice(0, 2) : cleanWhole;
+}
+
 function getDraftKey(review: boolean) {
   return review ? "insurtech-review-draft" : "insurtech-quote-draft";
 }
@@ -411,7 +427,24 @@ export function QuoteWizard({ lookupEnabled, inDialog = false }: {
                 Fatturato annuo (€)
                 {turnoverYear && <span className="quote-wizard-note">Bilancio {turnoverYear}</span>}
               </span>
-              <input type="number" min="0" step="0.01" {...fieldProps("turnover")} />
+              <input type="text" inputMode="decimal" {...fieldProps("turnover")}
+                value={formatAmount(details.turnover)}
+                onChange={(event) => {
+                  const input = event.target;
+                  // Keep the caret after the same digit once dots are re-inserted.
+                  const typedBefore = input.value.slice(0, input.selectionStart ?? input.value.length)
+                    .replace(/[^\d,]/g, "").length;
+                  const raw = parseAmount(input.value);
+                  update("turnover", raw);
+                  requestAnimationFrame(() => {
+                    const shown = formatAmount(raw);
+                    let caret = 0;
+                    for (let seen = 0; caret < shown.length && seen < typedBefore; caret++) {
+                      if (/[\d,]/.test(shown[caret])) seen++;
+                    }
+                    input.setSelectionRange(caret, caret);
+                  });
+                }} />
               {hint("turnover")}
             </label>
           </div>
