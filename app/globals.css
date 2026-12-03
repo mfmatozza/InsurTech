@@ -1,4 +1,6 @@
 :root {
+  /* Keep the scrollbar's space when the wizard locks page scroll, so the page doesn't jump sideways. */
+  scrollbar-gutter: stable;
   color-scheme: light;
   --paper: #f7f6f1;
   --white: #fff;
