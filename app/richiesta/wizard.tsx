@@ -41,10 +41,10 @@ function getDraftKey(review: boolean) {
   return review ? "insurtech-review-draft" : "insurtech-quote-draft";
 }
 
-function makeSource(company: CompanySuggestion | CompanyProfile): Source {
+function makeSource(company: CompanySuggestion | CompanyProfile, retrievedAt = new Date().toISOString()): Source {
   return {
     provider: "Openapi",
-    retrievedAt: new Date().toISOString(),
+    retrievedAt,
     data: "employees" in company ? company : { ...company, employees: null, turnover: null },
   };
 }
@@ -146,7 +146,11 @@ export function QuoteWizard({ lookupEnabled, inDialog = false }: {
           signal: controller.signal,
         });
         if (!response.ok) throw new Error("Registry lookup unavailable");
-        const result: { companies?: CompanySuggestion[]; profile?: CompanyProfile | null } = await response.json();
+        const result: {
+          companies?: CompanySuggestion[];
+          profile?: CompanyProfile | null;
+          retrievedAt?: string;
+        } = await response.json();
         if (controller.signal.aborted) return;
 
         if (result.profile) {
@@ -168,7 +172,7 @@ export function QuoteWizard({ lookupEnabled, inDialog = false }: {
             return next;
           });
           setCompanyConfirmedAt(null);
-          setSource(makeSource(profile));
+          setSource(makeSource(profile, result.retrievedAt));
           setLookupStatus("ready");
         } else {
           const companies = result.companies ?? [];

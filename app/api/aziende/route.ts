@@ -6,6 +6,7 @@ import {
   type CompanyProfile,
   type CompanySuggestion,
 } from "../../quote-company";
+import { lookupAdvancedProfile } from "./advanced-cache";
 
 type RegistryCompany = {
   id?: unknown;
@@ -90,6 +91,23 @@ function reply(body: object, status = 200) {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 }
 
+async function requestCompanyRecords(url: URL, token: string, signal: AbortSignal, advanced: boolean) {
+  const response = await fetch(url, {
+    headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+    cache: "no-store",
+    redirect: "error",
+    signal: AbortSignal.any([signal, AbortSignal.timeout(4000)]),
+  });
+  if (response.status === 204 || (advanced && response.status === 404)) return [];
+  if (!response.ok) throw new Error("Openapi lookup unavailable");
+
+  const result: { success?: boolean; data?: (RegistryCompany | null)[] } = await response.json();
+  if (result?.success !== true || !Array.isArray(result.data)) {
+    throw new Error("Invalid Openapi response");
+  }
+  return result.data;
+}
+
 export async function POST(request: Request) {
   if (!request.headers.get("content-type")?.startsWith("application/json")) {
     return reply({ error: "invalid_query" }, 400);
@@ -102,7 +120,8 @@ export async function POST(request: Request) {
   const token = process.env.OPENAPI_COMPANY_TOKEN?.trim();
   if (!token) return reply({ error: "unavailable" }, 503);
 
-  const origin = process.env.OPENAPI_COMPANY_ENV === "sandbox"
+  const environment = process.env.OPENAPI_COMPANY_ENV === "sandbox" ? "sandbox" : "production";
+  const origin = environment === "sandbox"
     ? "https://test.company.openapi.com"
     : "https://company.openapi.com";
   const url = new URL(identifier ? `/IT-advanced/${encodeURIComponent(identifier)}` : "/IT-search", origin);
@@ -113,32 +132,24 @@ export async function POST(request: Request) {
   }
 
   try {
-    const response = await fetch(url, {
-      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-      cache: "no-store",
-      redirect: "error",
-      signal: AbortSignal.any([request.signal, AbortSignal.timeout(4000)]),
-    });
-    if (response.status === 204 || (identifier && response.status === 404)) {
-      return reply(identifier ? { profile: null } : { companies: [] });
-    }
-    if (!response.ok) return reply({ error: "unavailable" }, 503);
-
-    const data: { success?: boolean; data?: (RegistryCompany | null)[] } = await response.json();
-    if (data?.success !== true || !Array.isArray(data.data)) {
-      return reply({ error: "unavailable" }, 503);
-    }
     if (identifier) {
-      if (!data.data.length) return reply({ profile: null });
-      const profile = data.data.length === 1 ? toProfile(data.data[0]) : null;
-      if (profile?.vatNumber === identifier || profile?.id === identifier) return reply({ profile });
-      return reply({ error: "unavailable" }, 503);
+      const snapshot = await lookupAdvancedProfile(environment, identifier, async () => {
+        const records = await requestCompanyRecords(url, token, request.signal, true);
+        if (!records.length) return null;
+        const profile = records.length === 1 ? toProfile(records[0]) : null;
+        if (!profile || (profile.vatNumber !== identifier && profile.id !== identifier)) {
+          throw new Error("Openapi returned a different company");
+        }
+        return { profile, retrievedAt: new Date().toISOString() };
+      });
+      return reply(snapshot ?? { profile: null });
     }
-    const companies = data.data
+    const records = await requestCompanyRecords(url, token, request.signal, false);
+    const companies = records
       .slice(0, companySearchLimit)
       .map(toSuggestion)
       .filter((company): company is CompanySuggestion => company !== null);
-    if (data.data.length && !companies.length) return reply({ error: "unavailable" }, 503);
+    if (records.length && !companies.length) return reply({ error: "unavailable" }, 503);
     return reply({ companies });
   } catch {
     return reply({ error: "unavailable" }, 503);
