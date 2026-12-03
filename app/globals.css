@@ -240,7 +240,7 @@ h3[id] {
   margin: clamp(4rem, 9svh, 6rem) auto 0;
   padding: 0.625rem;
   border: 1px solid var(--divider);
-  border-radius: 16px;
+  border-radius: 20px;
   corner-shape: squircle;
   background: var(--white);
   text-align: left;
@@ -414,7 +414,7 @@ h3[id] {
   overflow: auto;
   overscroll-behavior: contain;
   border: 1px solid var(--divider);
-  border-radius: 16px;
+  border-radius: 20px;
   corner-shape: squircle;
   background: var(--white);
   color: var(--ink);
@@ -632,7 +632,7 @@ body:has(.quote-dialog[open]) {
   min-block-size: 2.75rem;
   padding: 0.5rem 0.75rem;
   border: 1px solid #738279;
-  border-radius: 10px;
+  border-radius: 12px;
   corner-shape: squircle;
   color: var(--ink);
   background: var(--white);
