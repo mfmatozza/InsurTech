@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { type ChangeEvent, type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from "react";
 import {
   type CompanyProfile,
   type CompanySuggestion,
@@ -74,7 +74,6 @@ export function QuoteWizard({ lookupEnabled, inDialog = false }: {
   const [fieldError, setFieldError] = useState<{ field: Field; message: string } | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const edited = useRef(new Set<Field>());
-  const financialId = useId();
   const Title = inDialog ? "h2" : "h1";
 
   useEffect(() => {
@@ -399,24 +398,22 @@ export function QuoteWizard({ lookupEnabled, inDialog = false }: {
             <input type="text" {...fieldProps("registeredOffice")} />
           </label>
           <div className="quote-field-row">
-            <div>
-              <label>
+            <label>
+              <span className="label-line">
                 Dipendenti
-                <input type="number" min="0" step="1" {...fieldProps("employees")}
-                  aria-describedby={employeesYear ? financialId + "-employees" : undefined} />
-                {hint("employees")}
-              </label>
-              {employeesYear && <span id={financialId + "-employees"} className="quote-wizard-note">Bilancio {employeesYear}</span>}
-            </div>
-            <div>
-              <label>
+                {employeesYear && <span className="quote-wizard-note">Bilancio {employeesYear}</span>}
+              </span>
+              <input type="number" min="0" step="1" {...fieldProps("employees")} />
+              {hint("employees")}
+            </label>
+            <label>
+              <span className="label-line">
                 Fatturato annuo (€)
-                <input type="number" min="0" step="0.01" {...fieldProps("turnover")}
-                  aria-describedby={turnoverYear ? financialId + "-turnover" : undefined} />
-                {hint("turnover")}
-              </label>
-              {turnoverYear && <span id={financialId + "-turnover"} className="quote-wizard-note">Bilancio {turnoverYear}</span>}
-            </div>
+                {turnoverYear && <span className="quote-wizard-note">Bilancio {turnoverYear}</span>}
+              </span>
+              <input type="number" min="0" step="0.01" {...fieldProps("turnover")} />
+              {hint("turnover")}
+            </label>
           </div>
           {error && <p className="quote-error" role="alert">{error}</p>}
           <button className="hero-action" type="submit" disabled={lookupStatus === "loading"}>
