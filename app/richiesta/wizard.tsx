@@ -53,6 +53,26 @@ function parseAmount(text: string) {
   return rest.length ? (cleanWhole || "0") + "." + rest.join("").slice(0, 2) : cleanWhole;
 }
 
+// name@domain.tld, no spaces: catches "mario@", "mario@gmail" and typos the browser lets through.
+function normalizeEmail(text: string) {
+  const email = text.trim().toLowerCase();
+  return /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[a-z]{2,}$/.test(email) ? email : null;
+}
+
+// Italian mobile (3xx, 9–10 digits) or landline (0x, 6–11 digits), with or without +39 / 0039 / 39;
+// other countries need a leading + and 8–15 digits. Returns E.164 ("+393331234567") or null.
+function normalizePhone(text: string) {
+  if (!/^[\d\s+().\/-]+$/.test(text.trim())) return null;
+  const compact = text.replace(/[\s().\/-]/g, "");
+  const italian = /^3\d{8,9}$|^0\d{5,10}$/;
+  const national = compact.replace(/^(\+39|0039)/, "");
+  if (national !== compact) return italian.test(national) ? "+39" + national : null;
+  if (italian.test(compact)) return "+39" + compact;
+  if (/^39(3\d{8,9})$/.test(compact)) return "+" + compact;
+  if (/^\+[1-9]\d{7,14}$/.test(compact)) return compact;
+  return null;
+}
+
 function getDraftKey(review: boolean) {
   return review ? "insurtech-review-draft" : "insurtech-quote-draft";
 }
@@ -322,9 +342,17 @@ export function QuoteWizard({ lookupEnabled, inDialog = false }: {
       phone: details.phone.trim(),
     };
     if (Object.values(contacts).some((value) => !value)) return setError("Completa tutti i recapiti.");
-    if (!/^\+?[\d ().-]+$/.test(contacts.phone) || contacts.phone.replace(/\D/g, "").length < 6) {
-      return setError("Inserisci un numero di cellulare valido.");
-    }
+    const form = event.currentTarget;
+    const flag = (field: Field, message: string) => {
+      setFieldError({ field, message });
+      (form.elements.namedItem(field) as HTMLInputElement | null)?.focus();
+    };
+    const email = normalizeEmail(contacts.email);
+    if (!email) return flag("email", "Inserisci un’email completa, ad esempio nome@azienda.it.");
+    const phone = normalizePhone(contacts.phone);
+    if (!phone) return flag("phone", "Inserisci un numero valido, ad esempio 333 123 4567 o +39 333 123 4567.");
+    contacts.email = email;
+    contacts.phone = phone;
     try {
       sessionStorage.setItem(getDraftKey(review), JSON.stringify({
         identifier,
