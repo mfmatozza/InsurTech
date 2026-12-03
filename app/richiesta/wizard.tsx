@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { type ChangeEvent, type FormEvent, useEffect, useId, useRef, useState } from "react";
 import {
   type CompanyProfile,
   type CompanySuggestion,
@@ -71,6 +71,7 @@ export function QuoteWizard({ lookupEnabled, inDialog = false }: {
   const [candidates, setCandidates] = useState<CompanySuggestion[]>([]);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
+  const [fieldError, setFieldError] = useState<{ field: Field; message: string } | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const edited = useRef(new Set<Field>());
   const financialId = useId();
@@ -213,8 +214,37 @@ export function QuoteWizard({ lookupEnabled, inDialog = false }: {
     else setCandidates([]);
   }
 
+  // Custom replacement for the browser's validation bubble: first invalid field gets a styled hint.
+  function showInvalidField(form: HTMLFormElement) {
+    const input = form.querySelector<HTMLInputElement>("input:invalid");
+    if (!input) return false;
+    const message = input.validity.valueMissing ? "Compila questo campo."
+      : input.validity.typeMismatch ? "Inserisci un indirizzo email valido."
+      : "Controlla il valore inserito.";
+    setFieldError({ field: input.name as Field, message });
+    input.focus();
+    return true;
+  }
+
+  function fieldProps(field: Field) {
+    const invalid = fieldError?.field === field;
+    return {
+      name: field,
+      value: details[field],
+      onChange: (event: ChangeEvent<HTMLInputElement>) => update(field, event.target.value),
+      "aria-invalid": invalid || undefined,
+    };
+  }
+
+  function hint(field: Field) {
+    return fieldError?.field === field && (
+      <span className="field-hint" role="alert">{fieldError.message}</span>
+    );
+  }
+
   function update(field: Field, value: string) {
     edited.current.add(field);
+    setFieldError(null);
     if (field === "vatNumber" || (field === "website" && lookup && "query" in lookup)) {
       setLookup(null);
       setLookupStatus("idle");
@@ -242,7 +272,7 @@ export function QuoteWizard({ lookupEnabled, inDialog = false }: {
 
   function confirmCompany(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (lookupStatus === "loading") return;
+    if (lookupStatus === "loading" || showInvalidField(event.currentTarget)) return;
     const companyName = details.companyName.trim();
     const enteredVat = details.vatNumber.trim();
     const enteredWebsite = details.website.trim();
@@ -269,7 +299,7 @@ export function QuoteWizard({ lookupEnabled, inDialog = false }: {
 
   function saveDraft(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!identifier || !companyConfirmedAt) return;
+    if (!identifier || !companyConfirmedAt || showInvalidField(event.currentTarget)) return;
     const contacts = {
       firstName: details.firstName.trim(),
       lastName: details.lastName.trim(),
@@ -312,7 +342,7 @@ export function QuoteWizard({ lookupEnabled, inDialog = false }: {
         </ol>
       )}
       {ready && identifier && step === "company" && (
-        <form onSubmit={confirmCompany}>
+        <form onSubmit={confirmCompany} noValidate>
           <Title ref={heading} tabIndex={-1}>{review ? "Rivedi le tue polizze" : "Verifica i dati dell’azienda"}</Title>
           {lookupStatus === "loading" && <p className="quote-wizard-note" role="status">Cerchiamo i dati aziendali…</p>}
           {lookupStatus === "unavailable" && (
@@ -340,20 +370,18 @@ export function QuoteWizard({ lookupEnabled, inDialog = false }: {
             </div>
           )}
           <label>
-            Ragione sociale
-            <input type="text" autoComplete="organization" value={details.companyName}
-              onChange={(event) => update("companyName", event.target.value)} required />
+            <span>Ragione sociale<span className="required-mark" aria-hidden="true">*</span></span>
+            <input type="text" autoComplete="organization" {...fieldProps("companyName")} required />
+            {hint("companyName")}
           </label>
           <div className="quote-field-row">
             <label>
               Partita IVA
-              <input type="text" inputMode="numeric" value={details.vatNumber}
-                onChange={(event) => update("vatNumber", event.target.value)} />
+              <input type="text" inputMode="numeric" {...fieldProps("vatNumber")} />
             </label>
             <label>
               Sito web
-              <input type="text" inputMode="url" autoComplete="url" value={details.website}
-                onChange={(event) => update("website", event.target.value)} />
+              <input type="text" inputMode="url" autoComplete="url" {...fieldProps("website")} />
             </label>
           </div>
           {canLookUpVat && (
@@ -368,25 +396,24 @@ export function QuoteWizard({ lookupEnabled, inDialog = false }: {
           )}
           <label>
             Sede legale
-            <input type="text" value={details.registeredOffice}
-              onChange={(event) => update("registeredOffice", event.target.value)} />
+            <input type="text" {...fieldProps("registeredOffice")} />
           </label>
           <div className="quote-field-row">
             <div>
               <label>
                 Dipendenti
-                <input type="number" min="0" step="1" value={details.employees}
-                  aria-describedby={employeesYear ? financialId + "-employees" : undefined}
-                  onChange={(event) => update("employees", event.target.value)} />
+                <input type="number" min="0" step="1" {...fieldProps("employees")}
+                  aria-describedby={employeesYear ? financialId + "-employees" : undefined} />
+                {hint("employees")}
               </label>
               {employeesYear && <span id={financialId + "-employees"} className="quote-wizard-note">Bilancio {employeesYear}</span>}
             </div>
             <div>
               <label>
                 Fatturato annuo (€)
-                <input type="number" min="0" step="0.01" value={details.turnover}
-                  aria-describedby={turnoverYear ? financialId + "-turnover" : undefined}
-                  onChange={(event) => update("turnover", event.target.value)} />
+                <input type="number" min="0" step="0.01" {...fieldProps("turnover")}
+                  aria-describedby={turnoverYear ? financialId + "-turnover" : undefined} />
+                {hint("turnover")}
               </label>
               {turnoverYear && <span id={financialId + "-turnover"} className="quote-wizard-note">Bilancio {turnoverYear}</span>}
             </div>
@@ -395,32 +422,33 @@ export function QuoteWizard({ lookupEnabled, inDialog = false }: {
           <button className="hero-action" type="submit" disabled={lookupStatus === "loading"}>
             Conferma i dati e continua
           </button>
+          <p className="required-key"><span aria-hidden="true">*</span> Campo obbligatorio</p>
         </form>
       )}
       {ready && identifier && step === "contact" && (
-        <form onSubmit={saveDraft}>
+        <form onSubmit={saveDraft} noValidate>
           <Title ref={heading} tabIndex={-1}>I tuoi recapiti</Title>
           <div className="quote-field-row">
             <label>
-              Nome
-              <input type="text" autoComplete="given-name" value={details.firstName}
-                onChange={(event) => update("firstName", event.target.value)} required />
+              <span>Nome<span className="required-mark" aria-hidden="true">*</span></span>
+              <input type="text" autoComplete="given-name" {...fieldProps("firstName")} required />
+              {hint("firstName")}
             </label>
             <label>
-              Cognome
-              <input type="text" autoComplete="family-name" value={details.lastName}
-                onChange={(event) => update("lastName", event.target.value)} required />
+              <span>Cognome<span className="required-mark" aria-hidden="true">*</span></span>
+              <input type="text" autoComplete="family-name" {...fieldProps("lastName")} required />
+              {hint("lastName")}
             </label>
           </div>
           <label>
-            Email
-            <input type="email" autoComplete="email" value={details.email}
-              onChange={(event) => update("email", event.target.value)} required />
+            <span>Email<span className="required-mark" aria-hidden="true">*</span></span>
+            <input type="email" autoComplete="email" {...fieldProps("email")} required />
+            {hint("email")}
           </label>
           <label>
-            Cellulare
-            <input type="tel" autoComplete="tel" value={details.phone}
-              onChange={(event) => update("phone", event.target.value)} required />
+            <span>Cellulare<span className="required-mark" aria-hidden="true">*</span></span>
+            <input type="tel" autoComplete="tel" {...fieldProps("phone")} required />
+            {hint("phone")}
           </label>
           {error && <p className="quote-error" role="alert">{error}</p>}
           <div className="quote-wizard-actions">
@@ -434,6 +462,7 @@ export function QuoteWizard({ lookupEnabled, inDialog = false }: {
             </button>
           </div>
           {status && <p role="status">{status}</p>}
+          <p className="required-key"><span aria-hidden="true">*</span> Campo obbligatorio</p>
         </form>
       )}
       {ready && !identifier && (
