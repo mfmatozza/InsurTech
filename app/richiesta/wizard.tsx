@@ -13,6 +13,7 @@ import {
   quoteCompanyKey,
   readQuoteCompany,
 } from "../quote-company";
+import { AccountForm } from "../account-form";
 
 const emptyDetails = {
   companyName: "",
@@ -78,7 +79,7 @@ export function QuoteWizard({ lookupEnabled, inDialog = false }: {
   const [identifier, setIdentifier] = useState<string | null>(null);
   const [review, setReview] = useState(false);
   const [ready, setReady] = useState(false);
-  const [step, setStep] = useState<"company" | "contact">("company");
+  const [step, setStep] = useState<"company" | "contact" | "account">("company");
   const [details, setDetails] = useState(emptyDetails);
   const [source, setSource] = useState<Source | null>(null);
   const [websiteSource, setWebsiteSource] = useState<WebsiteSource | null>(null);
@@ -404,7 +405,19 @@ export function QuoteWizard({ lookupEnabled, inDialog = false }: {
       if (response.status === 409) submission.current = null;
       if (!response.ok) throw new Error("Quote request save failed");
       setDetails(savedDetails);
-      setStatus("Richiesta salvata.");
+
+      // Already signed in on this browser: attach the request and go straight to the assistant.
+      const session = await fetch("/api/account").then((r) => r.json()).catch(() => null);
+      if (session?.user) {
+        await fetch("/api/account", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "claim", requestId: id }),
+        });
+        window.location.assign("/assistente");
+        return;
+      }
+      setStep("account");
     } catch {
       setError("Non siamo riusciti a salvare i dati. Riprova.");
     } finally {
@@ -493,6 +506,7 @@ export function QuoteWizard({ lookupEnabled, inDialog = false }: {
         <ol className="quote-steps" aria-label="Passaggi della richiesta" role="list">
           <li aria-current={step === "company" ? "step" : undefined}>1. Azienda</li>
           <li aria-current={step === "contact" ? "step" : undefined}>2. Recapiti</li>
+          <li aria-current={step === "account" ? "step" : undefined}>3. Accesso</li>
         </ol>
       )}
       {ready && identifier && step === "company" && (
@@ -606,7 +620,7 @@ export function QuoteWizard({ lookupEnabled, inDialog = false }: {
           </label>
           {error && <p className="quote-error" role="alert">{error}</p>}
           <div className="quote-wizard-actions">
-            <button className="hero-action" type="submit" disabled={saving}>{saving ? "Salvataggio…" : "Salva i dati"}</button>
+            <button className="hero-action" type="submit" disabled={saving}>{saving ? "Salvataggio…" : "Continua"}</button>
             <button className="quote-back" type="button" disabled={saving} onClick={() => {
               setStatus("");
               setError("");
@@ -618,6 +632,15 @@ export function QuoteWizard({ lookupEnabled, inDialog = false }: {
           {status && <p role="status">{status}</p>}
           <p className="required-key"><span aria-hidden="true">*</span> Campo obbligatorio</p>
         </form>
+      )}
+      {ready && identifier && step === "account" && (
+        <div className="account-step">
+          <Title ref={heading} tabIndex={-1}>Il tuo accesso</Title>
+          <p className="quote-wizard-note">Abbiamo salvato i tuoi dati. Crea un accesso per seguire la richiesta e caricare le polizze.</p>
+          <AccountForm email={details.email} firstName={details.firstName} lastName={details.lastName}
+            requestId={submission.current?.id} />
+          <button className="quote-back" type="button" onClick={() => setStep("contact")}>Indietro</button>
+        </div>
       )}
       {ready && !identifier && (
         <>
