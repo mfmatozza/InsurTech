@@ -3,6 +3,7 @@
 ## Direzione visiva della landing
 
 - **Apertura a tutta larghezza.** Fai partire la sfumatura dal verde luminoso `#C8E8C5` dietro l’header. Mantieni l’header in alto e passa al bianco appena si scorre. Raggruppa titolo e azione sullo stesso asse. A 390 × 844 e 1440 × 900 px lascia intravedere circa 48 px della sezione seguente. Lascia crescere la hero con zoom o testo più lungo.
+- **Header.** Logo a sinistra con la navigazione subito accanto, solo «Accedi» a destra. Link senza sottolineatura, con lo stesso stile e lo stesso hover in header e footer.
 - **Scala editoriale.** Componi il titolo su due o tre righe ampie su desktop, in un unico colore. Usa dimensione e a capo per dare enfasi al messaggio. Raggruppa i controlli con la stessa funzione in una superficie compatta.
 - **Campo della hero.** Mostra il prompt sulla riga del testo. Mantieni posizione e altezza del campo al focus e durante la digitazione. Evidenzia il focus sul bordo della superficie.
 - **Invito allo scroll.** Mostra il bordo e l’inizio di una sezione vera, con una domanda o un titolo che invogli a proseguire. Usa un contenuto editoriale ampio e leggibile anche a 390 px. Elimina i mockup, i riquadri di riempimento e le didascalie che descrivono il lavoro in corso.
@@ -19,7 +20,7 @@
 
 ## Tipografia
 
-- **Atkinson Hyperlegible Next**. 700 per i titoli di supporto, 600 per i controlli, 400 per il testo. Usa **Barlow Condensed 800** per la hero e i titoli editoriali delle sezioni principali.
+- **Mona Sans** variabile, con l’asse di larghezza ristretto: `font-stretch` 90% per testo e controlli, 78% e peso 800 per la hero e i titoli editoriali delle sezioni principali. 700 per i titoli di supporto, 600 per i controlli, 400 per il testo.
 - Scala in px (dimensione/interlinea, mobile → desktop). H1 standard `36/40 → 64/68`, H2 `28/34 → 44/48`, testo `16/24`, controlli `14/20`. Converti in `rem` e verifica gli a capo con testo reale.
 - Paragrafi allineati a sinistra, circa 55–70 caratteri per riga. Importi confrontabili allineati a destra.
 

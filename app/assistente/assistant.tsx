@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { type CSSProperties, type FormEvent, useEffect, useRef, useState } from "react";
-import { type TopicId, topics, uploadTopics } from "./replies";
+import { type TopicId, topics } from "./replies";
 
 type Message = { id: string; role: "user" | "assistant"; body: string };
 type Conversation = { id: string; topic: TopicId; messages: Message[] };
 type StoredDocument = { id: string; name: string; size: number };
+type ConversationSummary = { id: string; topic: TopicId; createdAt: string };
 type Upload = {
   key: string;
   name: string;
@@ -31,6 +32,9 @@ const uploadErrors: Record<string, string> = {
   unavailable: "Caricamento non riuscito. Riprova tra poco.",
   offline: "Connessione assente. Controlla internet e riprova.",
 };
+
+const dayFormat = new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "short", year: "numeric" });
+const topicTitle = (id: TopicId) => topics.find((topic) => topic.id === id)?.title ?? "Richiesta";
 
 const sortById = (messages: Message[]) => [...messages].sort((a, b) => Number(a.id) - Number(b.id));
 
@@ -67,14 +71,14 @@ function TopicIcon({ id }: { id: TopicId }) {
   );
 }
 
-export function Assistant({ firstName, conversation: initial, documents }: {
+export function Assistant({ firstName, conversations: initialConversations, conversation: initial, documents }: {
   firstName: string | null;
+  conversations: ConversationSummary[];
   conversation: Conversation | null;
   documents: StoredDocument[];
 }) {
+  const [conversations, setConversations] = useState(initialConversations);
   const [conversation, setConversation] = useState(initial && { ...initial, messages: sortById(initial.messages) });
-  const [choosing, setChoosing] = useState(!initial);
-  const [showUploads, setShowUploads] = useState(Boolean(initial && uploadTopics.includes(initial.topic)) || documents.length > 0);
   const [uploads, setUploads] = useState<Upload[]>(documents.map((doc) => ({
     key: doc.id, name: doc.name, size: doc.size, status: "done", progress: 1, documentId: doc.id,
   })));
@@ -88,7 +92,7 @@ export function Assistant({ firstName, conversation: initial, documents }: {
 
   useEffect(() => {
     threadEnd.current?.scrollIntoView({ block: "end" });
-  }, [conversation?.messages.length, showUploads, uploads.length]);
+  }, [conversation?.messages.length, pending]);
 
   // A file dropped anywhere on the page is uploaded, instead of the browser opening it and leaving the chat.
   useEffect(() => {
@@ -104,7 +108,6 @@ export function Assistant({ firstName, conversation: initial, documents }: {
       if (!event.dataTransfer?.files.length) return;
       event.preventDefault();
       setDragging(false);
-      setShowUploads(true);
       addFiles(event.dataTransfer.files);
     };
     window.addEventListener("dragover", over);
@@ -138,9 +141,11 @@ export function Assistant({ firstName, conversation: initial, documents }: {
     try {
       const result = await post({ topic });
       if (!result?.conversationId) return;
-      setConversation({ id: result.conversationId, topic, messages: sortById(result.messages) });
-      setChoosing(false);
-      if (uploadTopics.includes(topic)) setShowUploads(true);
+      const id = result.conversationId;
+      setConversation({ id, topic, messages: sortById(result.messages) });
+      setConversations((current) => [{ id, topic, createdAt: new Date().toISOString() }, ...current]);
+      // Keep the address on this conversation, so a reload reopens it.
+      window.history.replaceState(null, "", `/assistente?c=${id}`);
     } catch {
       setError("Non siamo riusciti a iniziare la conversazione. Controlla la connessione e riprova.");
     } finally {
@@ -219,7 +224,8 @@ export function Assistant({ firstName, conversation: initial, documents }: {
         : file.size === 0 ? { status: "error", error: uploadErrors.empty }
         : { status: "uploading" }),
     }));
-    setUploads((current) => [...current, ...added]);
+    // Newest first, so the file just added is at the top of the list.
+    setUploads((current) => [...added.reverse(), ...current]);
     added.filter((item) => item.status === "uploading").forEach(upload);
     if (fileInput.current) fileInput.current.value = "";
   }
@@ -233,11 +239,6 @@ export function Assistant({ firstName, conversation: initial, documents }: {
       }
     }
     setUploads((current) => current.filter((entry) => entry.key !== item.key));
-  }
-
-  function openUploads() {
-    setShowUploads(true);
-    document.querySelector(".uploads")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   async function signOut() {
@@ -259,124 +260,144 @@ export function Assistant({ firstName, conversation: initial, documents }: {
         <button type="button" className="soft-button" onClick={signOut}><Icon name="exit" />Esci</button>
       </header>
 
-      <main className="assistant-main">
-        <div className="assistant-thread" aria-live="polite">
-          <p className="assistant-bubble" data-role="assistant">{greeting}</p>
+      <div className="assistant-layout">
+        <section className="assistant-chat" aria-label="Conversazione">
+          <div className="assistant-scroll">
+            <div className="assistant-thread" aria-live="polite">
+              {!conversation && <h1 className="assistant-greeting">{greeting}</h1>}
+              {conversation && <h1 className="assistant-topic">{topicTitle(conversation.topic)}</h1>}
 
-          {conversation && conversation.messages.map((message) => (
-            <p key={message.id} className="assistant-bubble" data-role={message.role}>{message.body}</p>
-          ))}
-
-          {pending && <p className="assistant-bubble" data-role="user">{pending}</p>}
-
-          {choosing && (
-            <div className="assistant-options" role="group" aria-label="Scegli un argomento">
-              {topics.map((topic, index) => (
-                <button key={topic.id} type="button" className="assistant-option" disabled={busy}
-                  style={{ "--i": index } as CSSProperties} onClick={() => choose(topic.id)}>
-                  <TopicIcon id={topic.id} />
-                  <span className="assistant-option-title">{topic.title}</span>
-                  <span className="assistant-option-text">{topic.description}</span>
-                </button>
+              {conversation?.messages.map((message) => (
+                <p key={message.id} className="assistant-bubble" data-role={message.role}>{message.body}</p>
               ))}
-            </div>
-          )}
+              {pending && <p className="assistant-bubble" data-role="user">{pending}</p>}
 
-          {busy && (
-            <p className="assistant-thinking" role="status">
-              <span className="thinking-dots" aria-hidden="true"><i /><i /><i /></span>
-              <span className="thinking-label">Un momento…</span>
-            </p>
-          )}
-
-          {showUploads && (
-            <section className="uploads" aria-labelledby="documenti-titolo">
-              <h2 id="documenti-titolo">I tuoi documenti</h2>
-              {/* The whole box opens the file picker: a click anywhere on it works. */}
-              <label className="dropzone">
-                <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
-                  <path d="M24 32V10M15 19l9-9 9 9M8 30v8h32v-8" />
-                </svg>
-                <span className="dropzone-title">Trascina qui le polizze</span>
-                <span className="dropzone-or">oppure</span>
-                <span className="hero-action">Scegli i file dal computer</span>
-                <span className="quote-wizard-note">PDF, foto o documenti Word. Massimo 20 MB per file.</span>
-                <input ref={fileInput} type="file" multiple accept={accepted} className="visually-hidden"
-                  onChange={(event) => addFiles(event.target.files)} />
-              </label>
-
-              {uploads.length > 0 && (
-                <ul className="upload-list" role="list">
-                  {uploads.map((item) => (
-                    <li key={item.key} data-status={item.status}>
-                      <div className="upload-info">
-                        <span className="upload-name">
-                          {item.status === "done" && (
-                            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" className="upload-check">
-                              <path pathLength={1} d="M5 12.5l4.5 4.5L19 7.5" />
-                            </svg>
-                          )}
-                          {item.name}
-                        </span>
-                        <span className="quote-wizard-note">
-                          {formatSize(item.size)}
-                          {item.status === "uploading" && ` · Caricamento ${Math.round(item.progress * 100)}%`}
-                          {item.status === "done" && " · Caricato"}
-                        </span>
-                        {item.status === "uploading" && (
-                          <progress value={item.progress} max={1} aria-label={`Caricamento di ${item.name}`} />
-                        )}
-                        {item.error && <span className="quote-error" role="alert">{item.error}</span>}
-                        {item.note && <span className="quote-wizard-note">{item.note}</span>}
-                      </div>
-                      <div className="upload-actions">
-                        {item.status === "error" && item.file && item.file.size <= maxFileBytes && item.file.size > 0 && (
-                          <button type="button" className="soft-button" onClick={() => {
-                            patch(item.key, { status: "uploading", progress: 0, error: undefined });
-                            upload(item);
-                          }}>
-                            <Icon name="retry" />Riprova
-                          </button>
-                        )}
-                        {item.status !== "uploading" && (
-                          <button type="button" className="soft-button" onClick={() => remove(item)}><Icon name="remove" />Rimuovi</button>
-                        )}
-                      </div>
-                    </li>
+              {!conversation && (
+                <div className="assistant-options" role="group" aria-label="Scegli un argomento">
+                  {topics.map((topic, index) => (
+                    <button key={topic.id} type="button" className="assistant-option" disabled={busy}
+                      style={{ "--i": index } as CSSProperties} onClick={() => choose(topic.id)}>
+                      <TopicIcon id={topic.id} />
+                      <span className="assistant-option-title">{topic.title}</span>
+                      <span className="assistant-option-text">{topic.description}</span>
+                    </button>
                   ))}
-                </ul>
+                </div>
               )}
-              {uploading && <p className="quote-wizard-note" role="status">Non chiudere la pagina finché il caricamento non è finito.</p>}
-            </section>
+
+              {busy && (
+                <p className="assistant-thinking" role="status">
+                  <span className="thinking-dots" aria-hidden="true"><i /><i /><i /></span>
+                  <span className="thinking-label">Un momento…</span>
+                </p>
+              )}
+              {error && <p className="quote-error" role="alert">{error}</p>}
+              <div ref={threadEnd} />
+            </div>
+          </div>
+
+          {conversation && (
+            <form className="assistant-composer" onSubmit={send}>
+              <label className="assistant-composer-field">
+                <span className="visually-hidden">Il tuo messaggio</span>
+                <textarea rows={1} value={draft} maxLength={2000} placeholder="Scrivi qui il tuo messaggio"
+                  readOnly={busy} onChange={(event) => setDraft(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" && !event.shiftKey) {
+                      event.preventDefault();
+                      event.currentTarget.form?.requestSubmit();
+                    }
+                  }} />
+              </label>
+              <button className="hero-action" type="submit" disabled={busy || !draft.trim()}>Invia<Icon name="send" /></button>
+            </form>
           )}
+        </section>
 
-          {error && <p className="quote-error" role="alert">{error}</p>}
-          <div ref={threadEnd} />
-        </div>
-      </main>
+        <aside className="assistant-side assistant-history" aria-labelledby="richieste-titolo">
+          <Link href="/assistente?nuova" className="hero-action assistant-new"><Icon name="plus" />Nuova richiesta</Link>
+          <h2 id="richieste-titolo">Le tue richieste</h2>
+          {conversations.length === 0 ? (
+            <p className="quote-wizard-note">Qui trovi le richieste che apri.</p>
+          ) : (
+            <ul className="history-list" role="list">
+              {conversations.map((entry) => (
+                <li key={entry.id}>
+                  <Link href={`/assistente?c=${entry.id}`} aria-current={entry.id === conversation?.id ? "page" : undefined}>
+                    <span className="history-title">{topicTitle(entry.topic)}</span>
+                    <span className="history-date">{dayFormat.format(new Date(entry.createdAt))}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </aside>
 
-      {conversation && !choosing && (
-        <form className="assistant-composer" onSubmit={send}>
-          <div className="assistant-composer-inner">
-            <label className="assistant-composer-field">
-              <span className="visually-hidden">Il tuo messaggio</span>
-              <textarea rows={2} value={draft} maxLength={2000} placeholder="Scrivi qui il tuo messaggio"
-                readOnly={busy} onChange={(event) => setDraft(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && !event.shiftKey) {
-                    event.preventDefault();
-                    event.currentTarget.form?.requestSubmit();
-                  }
-                }} />
-            </label>
-            <button className="hero-action" type="submit" disabled={busy || !draft.trim()}>Invia<Icon name="send" /></button>
-          </div>
-          <div className="assistant-composer-actions">
-            <button type="button" className="soft-button" onClick={openUploads}><Icon name="upload" />Carica documenti</button>
-            <button type="button" className="soft-button" onClick={() => setChoosing(true)}><Icon name="plus" />Nuova richiesta</button>
-          </div>
-        </form>
-      )}
+        <aside className="assistant-side uploads" aria-labelledby="documenti-titolo">
+          <h2 id="documenti-titolo">I tuoi documenti</h2>
+          {/* The whole box opens the file picker: a click anywhere on it works. */}
+          <label className="dropzone">
+            <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+              <path d="M24 32V10M15 19l9-9 9 9M8 30v8h32v-8" />
+            </svg>
+            <span className="dropzone-title">Trascina qui le polizze</span>
+            <span className="dropzone-or">oppure</span>
+            <span className="hero-action">Scegli i file</span>
+            <span className="quote-wizard-note">PDF, foto o Word. Massimo 20 MB per file.</span>
+            <input ref={fileInput} type="file" multiple accept={accepted} className="visually-hidden"
+              onChange={(event) => addFiles(event.target.files)} />
+          </label>
+
+          {uploads.length > 0 ? (
+            <ul className="upload-list" role="list">
+              {uploads.map((item) => (
+                <li key={item.key} data-status={item.status}>
+                  <div className="upload-info">
+                    <span className="upload-name">
+                      {item.status === "done" && (
+                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" className="upload-check">
+                          <path pathLength={1} d="M5 12.5l4.5 4.5L19 7.5" />
+                        </svg>
+                      )}
+                      {item.name}
+                    </span>
+                    <span className="quote-wizard-note">
+                      {formatSize(item.size)}
+                      {item.status === "uploading" && ` · Caricamento ${Math.round(item.progress * 100)}%`}
+                      {item.status === "done" && " · Caricato"}
+                    </span>
+                    {item.status === "uploading" && (
+                      <progress value={item.progress} max={1} aria-label={`Caricamento di ${item.name}`} />
+                    )}
+                    {item.error && <span className="quote-error" role="alert">{item.error}</span>}
+                    {item.note && <span className="quote-wizard-note">{item.note}</span>}
+                  </div>
+                  <div className="upload-actions">
+                    {item.status === "error" && item.file && item.file.size <= maxFileBytes && item.file.size > 0 && (
+                      <button type="button" className="icon-button" aria-label={`Riprova a caricare ${item.name}`} title="Riprova"
+                        onClick={() => {
+                          patch(item.key, { status: "uploading", progress: 0, error: undefined });
+                          upload(item);
+                        }}>
+                        <Icon name="retry" />
+                      </button>
+                    )}
+                    {item.status !== "uploading" && (
+                      <button type="button" className="icon-button" aria-label={`Rimuovi ${item.name}`} title="Rimuovi"
+                        onClick={() => remove(item)}>
+                        <Icon name="remove" />
+                      </button>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="quote-wizard-note">Nessun documento caricato.</p>
+          )}
+          {uploading && <p className="quote-wizard-note" role="status">Non chiudere la pagina finché il caricamento non è finito.</p>}
+        </aside>
+      </div>
     </div>
   );
 }

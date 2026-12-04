@@ -16,11 +16,13 @@ export function LandingHeader() {
     <header className="site-header landing-header" data-scrolled={scrolled}>
       <div className="shell header-inner">
         <a className="wordmark" href="/">InsurTech</a>
-        <nav aria-label="Navigazione principale">
+        <nav className="header-nav" aria-label="Navigazione principale">
           <a href="#coperture">Coperture</a>
-          <a className="wide-nav-link" href="#il-broker">Il broker</a>
-          <a className="wide-nav-link" href="#polizze">Polizze in corso</a>
+          <a href="#il-broker">Il broker</a>
+          <a href="#polizze">Polizze in corso</a>
+          <a href="#domande">Domande frequenti</a>
         </nav>
+        <a className="header-login" href="/accesso">Accedi</a>
       </div>
     </header>
   );

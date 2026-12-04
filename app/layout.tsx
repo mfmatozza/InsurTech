@@ -1,18 +1,13 @@
 import type { Metadata } from "next";
-import { Atkinson_Hyperlegible_Next, Barlow_Condensed } from "next/font/google";
+import { Mona_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import "./globals.css";
 
-const atkinson = Atkinson_Hyperlegible_Next({
+// Variable width axis: the CSS narrows every letter with font-stretch.
+const mona = Mona_Sans({
   subsets: ["latin"],
+  axes: ["wdth"],
   fallback: ["system-ui", "sans-serif"],
-  adjustFontFallback: false,
-});
-
-const display = Barlow_Condensed({
-  weight: "800",
-  subsets: ["latin"],
-  variable: "--font-display",
 });
 
 export const metadata: Metadata = { title: "InsurTech" };
@@ -20,7 +15,7 @@ export const metadata: Metadata = { title: "InsurTech" };
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="it">
-      <body className={`${atkinson.className} ${display.variable}`}>{children}</body>
+      <body className={mona.className}>{children}</body>
     </html>
   );
 }
