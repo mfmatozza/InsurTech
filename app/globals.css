@@ -2052,3 +2052,442 @@ html:has(.assistant) {
     background: none;
   }
 }
+
+/* ---------- Admin ---------- */
+
+.admin-login {
+  display: grid;
+  place-items: center;
+  min-block-size: 100dvh;
+  padding: var(--gutter);
+}
+
+.admin-login .account-form {
+  max-inline-size: 24rem;
+  padding: 2rem;
+  border: 1px solid var(--divider);
+  border-radius: 20px;
+  corner-shape: squircle;
+  background: var(--white);
+}
+
+.admin-login h1 {
+  font-size: 1.75rem;
+}
+
+.admin-login label {
+  display: grid;
+  gap: 0.375rem;
+  font-weight: 600;
+}
+
+.admin-login input,
+.admin-filters input,
+.admin-filters select {
+  min-block-size: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #738279;
+  border-radius: 12px;
+  corner-shape: squircle;
+  background: var(--white);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 400;
+}
+
+.admin {
+  min-block-size: 100dvh;
+  font-size: 0.9375rem;
+}
+
+.admin-bar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 2rem;
+  padding: 0.5rem var(--gutter) 0;
+  border-block-end: 1px solid var(--divider);
+  background: var(--white);
+}
+
+.admin-bar .wordmark {
+  padding-block-end: 0.5rem;
+  color: var(--ink);
+}
+
+.admin-bar .wordmark span {
+  color: var(--green);
+  font-size: 0.6em;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.admin-bar form {
+  margin-inline-start: auto;
+  padding-block-end: 0.5rem;
+}
+
+/* Tabs with an underline for the open section. */
+.admin-tabs,
+.admin-range {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.admin-tabs a {
+  padding: 0.75rem 0.75rem 0.875rem;
+  border-block-end: 3px solid transparent;
+  color: var(--muted);
+  font-size: 1rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.admin-tabs a:hover {
+  color: var(--ink);
+}
+
+.admin-tabs a[aria-current="page"] {
+  border-color: var(--green);
+  color: var(--ink);
+}
+
+.admin-main {
+  display: grid;
+  gap: 1.5rem;
+  padding: 2rem var(--gutter) 4rem;
+}
+
+.admin-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.admin-heading h1 {
+  font-size: clamp(1.75rem, 3vw, 2.5rem);
+  font-stretch: var(--display-width);
+  font-weight: 800;
+}
+
+.admin-range {
+  padding: 0.25rem;
+  border-radius: 12px;
+  corner-shape: squircle;
+  background: var(--sage);
+}
+
+.admin-range a {
+  padding: 0.5rem 0.875rem;
+  border-radius: 10px;
+  corner-shape: squircle;
+  color: var(--green-hover);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.admin-range a[aria-current="page"] {
+  background: var(--white);
+  color: var(--ink);
+}
+
+.admin-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--divider);
+  border-radius: 20px;
+  corner-shape: squircle;
+  background: var(--divider);
+}
+
+.admin-kpis div {
+  display: grid;
+  gap: 0.25rem;
+  padding: 1.25rem 1.5rem;
+  background: var(--white);
+}
+
+.admin-kpis dt {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.admin-kpis dd {
+  font-size: 2rem;
+  font-stretch: var(--display-width);
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 52rem) {
+  .admin-kpis {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.admin-count {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.admin-panel {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  padding: 1.5rem;
+  border: 1px solid var(--divider);
+  border-radius: 20px;
+  corner-shape: squircle;
+  background: var(--white);
+}
+
+.admin-panel h2 {
+  font-size: 1.125rem;
+}
+
+.admin-subheading {
+  margin-block-start: 1rem;
+}
+
+.admin-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
+  gap: 1.5rem;
+}
+
+/* Daily visitors as plain bars; the exact numbers are in each bar's tooltip. */
+.admin-bars {
+  display: flex;
+  align-items: end;
+  gap: 3px;
+  block-size: 12rem;
+  margin: 0;
+  padding: 0 0 1.5rem;
+  list-style: none;
+}
+
+.admin-bars li {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: end;
+  block-size: 100%;
+}
+
+.admin-bar-fill {
+  inline-size: 100%;
+  min-block-size: 2px;
+  border-radius: 4px 4px 0 0;
+  background: var(--green);
+}
+
+.admin-bars li:hover .admin-bar-fill {
+  background: var(--green-hover);
+}
+
+.admin-bar-label {
+  position: absolute;
+  inset-block-start: calc(100% + 0.375rem);
+  inset-inline-start: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.admin-shares {
+  display: grid;
+  gap: 0.625rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-shares li {
+  display: grid;
+  grid-template-columns: 6rem 1fr 3rem;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.admin-share-track {
+  block-size: 0.5rem;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--sage);
+}
+
+.admin-share-track span {
+  display: block;
+  block-size: 100%;
+  background: var(--green);
+}
+
+.admin-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+}
+
+.admin-filters label {
+  display: grid;
+  gap: 0.25rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.admin-search {
+  flex: 1 1 18rem;
+}
+
+.admin-filters .hero-action,
+.admin-filters .soft-button {
+  min-block-size: 2.75rem;
+  text-decoration: none;
+}
+
+.admin-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--divider);
+  border-radius: 20px;
+  corner-shape: squircle;
+  background: var(--white);
+}
+
+.admin-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+
+.admin-table th,
+.admin-table td {
+  padding: 0.625rem 0.875rem;
+  border-block-end: 1px solid var(--divider);
+  text-align: start;
+  vertical-align: top;
+}
+
+.admin-table th {
+  position: sticky;
+  inset-block-start: 0;
+  background: #fbfbf8;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.admin-table tbody tr:hover {
+  background: #f6f9f6;
+}
+
+.admin-table tbody tr:last-child td {
+  border-block-end: 0;
+}
+
+.admin-table .number {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-table .nowrap {
+  white-space: nowrap;
+}
+
+.admin-table .strong {
+  font-weight: 600;
+}
+
+.admin-table a {
+  color: var(--green-hover);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.admin-table a:hover {
+  color: var(--green);
+}
+
+.admin-table .soft-button {
+  min-block-size: 2.25rem;
+  padding-block: 0.25rem;
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.admin-status {
+  display: inline-block;
+  padding: 0.125rem 0.5rem;
+  border-radius: 6px;
+  corner-shape: squircle;
+  background: #fcebec;
+  color: #9b3033;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.admin-status[data-found="true"] {
+  background: #e8f3eb;
+  color: #216041;
+}
+
+.admin-chats {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.admin-chat {
+  border: 1px solid var(--divider);
+  border-radius: 20px;
+  corner-shape: squircle;
+  background: var(--white);
+}
+
+.admin-chat summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1.25rem;
+  padding: 1rem 1.25rem;
+  cursor: pointer;
+}
+
+.admin-chat .strong {
+  font-weight: 700;
+}
+
+.admin-messages {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0 1.25rem 1.25rem;
+  list-style: none;
+}
+
+.admin-messages li {
+  max-inline-size: 48rem;
+  padding: 0.75rem 1rem;
+  border-radius: 12px;
+  corner-shape: squircle;
+  background: var(--paper);
+}
+
+.admin-messages li[data-role="user"] {
+  background: var(--sage);
+}
+
+.admin-messages p {
+  white-space: pre-wrap;
+}

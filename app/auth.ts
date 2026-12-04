@@ -1,4 +1,4 @@
-import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { getDatabase } from "../db/client";
 
@@ -133,3 +133,55 @@ export async function readJson(request: Request, maxBytes = 8192): Promise<Recor
 
 export const isUuid = (value: unknown): value is string =>
   typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+
+// ---------- Admin ----------
+// One shared admin login from ADMIN_USERNAME / ADMIN_PASSWORD. The cookie holds an expiry signed with a key
+// derived from the password, so changing the password signs every admin out.
+// shortcut: single shared account; move to per-person admin users when the team grows.
+
+const adminCookie = "admin";
+const adminHours = 12;
+
+const sameText = (a: string, b: string) =>
+  timingSafeEqual(createHash("sha256").update(a).digest(), createHash("sha256").update(b).digest());
+
+function adminKey() {
+  const password = process.env.ADMIN_PASSWORD?.trim();
+  return password ? createHash("sha256").update(`admin-session:${password}`).digest() : null;
+}
+
+const signExpiry = (key: Buffer, expiry: string) => createHmac("sha256", key).update(expiry).digest("base64url");
+
+export function checkAdminCredentials(username: string, password: string) {
+  const expectedUser = process.env.ADMIN_USERNAME?.trim();
+  const expectedPassword = process.env.ADMIN_PASSWORD?.trim();
+  if (!expectedUser || !expectedPassword) return false;
+  // Both comparisons always run, so timing does not reveal which one failed.
+  const userMatches = sameText(username, expectedUser);
+  const passwordMatches = sameText(password, expectedPassword);
+  return userMatches && passwordMatches;
+}
+
+export async function startAdminSession() {
+  const key = adminKey();
+  if (!key) throw new Error("Admin login is not configured");
+  const expiry = String(Date.now() + adminHours * 60 * 60 * 1000);
+  (await cookies()).set(adminCookie, `${expiry}.${signExpiry(key, expiry)}`, {
+    httpOnly: true,
+    sameSite: "strict",
+    secure: process.env.NODE_ENV === "production",
+    path: "/admin",
+    maxAge: adminHours * 60 * 60,
+  });
+}
+
+export async function isAdmin() {
+  const key = adminKey();
+  const [expiry, signature] = (await cookies()).get(adminCookie)?.value.split(".") ?? [];
+  if (!key || !expiry || !signature || Number(expiry) < Date.now()) return false;
+  return sameText(signature, signExpiry(key, expiry));
+}
+
+export async function endAdminSession() {
+  (await cookies()).set(adminCookie, "", { path: "/admin", maxAge: 0 });
+}

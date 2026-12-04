@@ -7,6 +7,7 @@ import {
   type CompanyProfile,
   type CompanySuggestion,
 } from "../../quote-company";
+import { getDatabase } from "../../../db/client";
 import { lookupAdvancedProfile } from "./advanced-cache";
 import { findWebsiteVat } from "./website-vat";
 
@@ -89,6 +90,16 @@ function toProfile(record: RegistryCompany | null): CompanyProfile | null {
   };
 }
 
+// Keeps a record of every site and VAT number we analysed, for the admin page. Never blocks the answer.
+function logLookup(kind: "website" | "vat", query: string, vatNumber: string | null, companyName: string | null) {
+  const sql = getDatabase();
+  if (!sql) return;
+  sql`
+    INSERT INTO company_lookups (kind, query, vat_number, company_name, found)
+    VALUES (${kind}, ${query}, ${vatNumber}, ${companyName}, ${Boolean(vatNumber || companyName)})
+  `.catch(() => console.warn("Company lookup not logged."));
+}
+
 function reply(body: object, status = 200) {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 }
@@ -120,6 +131,7 @@ export async function POST(request: Request) {
     const website = normalizeWebsite(body.website);
     if (!website) return reply({ error: "invalid_query" }, 400);
     const vat = await findWebsiteVat(website, request.signal);
+    logLookup("website", website, vat?.vatNumber ?? null, null);
     return reply({ websiteVat: vat });
   }
   const term = typeof body?.query === "string" ? getCompanySearchTerm(body.query) : null;
@@ -153,6 +165,7 @@ export async function POST(request: Request) {
         }
         return { profile, retrievedAt: new Date().toISOString() };
       });
+      logLookup("vat", identifier, snapshot?.profile.vatNumber ?? null, snapshot?.profile.name ?? null);
       return reply(snapshot ?? { profile: null });
     }
     const records = await requestCompanyRecords(url, token, request.signal, false);
